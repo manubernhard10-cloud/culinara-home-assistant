@@ -5,6 +5,9 @@ configuration:
   verbindungscode:
     name: Verbindungscode aus CULINARA
     description: In CULINARA unter „Unsere Küche“, dann „Vorrat öffnen“. Beginnt mit https:// und enthält ein #.
+  einkaufsliste:
+    name: Einkaufsliste in Grocy zeigen
+    description: Trägt die offene Einkaufsliste aus CULINARA in Grocy ein, auf der eigenen Liste „CULINARA“.
   grocy_adresse:
     name: Adresse von Grocy
     description: Leer lassen, wenn Grocy als App in diesem Home Assistant läuft.

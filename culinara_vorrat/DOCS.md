@@ -1,6 +1,8 @@
 # CULINARA Vorrat
 
-Diese App liest alle fünf Minuten nach, ob sich in Grocy etwas geändert hat, und schickt den Vorrat dann an CULINARA. Sie ändert nichts in Grocy.
+Diese App liest alle fünf Minuten nach, ob sich in Grocy etwas geändert hat, und schickt den Vorrat dann an CULINARA.
+
+Außerdem trägt sie die offene Einkaufsliste aus CULINARA in Grocy ein, auf einer eigenen Liste „CULINARA“. Was du dort abhakst, einlagerst oder löschst, wird in CULINARA abgehakt. Was in CULINARA abgehakt ist, verschwindet aus dieser Liste. Bestand, Produkte und deine anderen Listen ändert sie nicht. Unter „Konfiguration“ lässt sich das abschalten.
 
 ## Einrichten
 

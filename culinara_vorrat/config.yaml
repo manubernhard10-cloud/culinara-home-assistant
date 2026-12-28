@@ -1,7 +1,7 @@
 name: CULINARA Vorrat
-version: "1.0.0"
+version: "1.1.0"
 slug: culinara_vorrat
-description: Schickt den Vorrat aus Grocy an CULINARA. Liest nur, ändert nichts.
+description: Schickt den Vorrat aus Grocy an CULINARA und zeigt deren Einkaufsliste in Grocy.
 url: https://github.com/manubernhard10-cloud/culinara-home-assistant
 arch:
   - aarch64
@@ -11,7 +11,9 @@ boot: auto
 options:
   grocy_schluessel: ""
   verbindungscode: ""
+  einkaufsliste: true
 schema:
   grocy_schluessel: password
   verbindungscode: password
+  einkaufsliste: bool
   grocy_adresse: url?
