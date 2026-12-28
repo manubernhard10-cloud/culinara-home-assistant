@@ -2,7 +2,9 @@
 
 Diese App liest alle fünf Minuten nach, ob sich in Grocy etwas geändert hat, und schickt den Vorrat dann an CULINARA.
 
-Außerdem trägt sie die offene Einkaufsliste aus CULINARA auf dem Einkaufszettel in Grocy ein. Was du davon abhakst, einlagerst oder löschst, wird in CULINARA abgehakt. Was in CULINARA abgehakt ist, verschwindet vom Zettel. Deine eigenen Einträge, den Bestand und die Produkte ändert sie nicht. Unter „Konfiguration“ lässt sich das abschalten.
+Außerdem trägt sie die offene Einkaufsliste aus CULINARA auf dem Einkaufszettel in Grocy ein. Was du davon abhakst, einlagerst oder löschst, wird in CULINARA abgehakt. Was in CULINARA abgehakt ist, verschwindet vom Zettel. Deine eigenen Einträge und die Produkte ändert sie nicht. Unter „Konfiguration“ lässt sich das abschalten.
+
+Vom Bestand zieht sie nur ab, was ihr in CULINARA nach „Heute gekocht“ geprüft und bestätigt habt. Rückgängig machen: in Grocy unter „Bestandsübersicht“ → „Journal“ den Eintrag rückgängig machen.
 
 ## Einrichten
 

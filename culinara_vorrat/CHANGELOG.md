@@ -1,5 +1,10 @@
 # Änderungen
 
+## 1.2.0
+
+- Was ihr in CULINARA nach „Heute gekocht“ bestätigt, wird in Grocy vom Bestand abgezogen.
+- In Grocy lässt sich jede Entnahme unter „Bestandsübersicht“ → „Journal“ rückgängig machen.
+
 ## 1.1.1
 
 - Die Einträge stehen direkt auf dem normalen Einkaufszettel. Die Liste „CULINARA“ aus 1.1.0 wird aufgelöst.

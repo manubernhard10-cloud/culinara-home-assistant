@@ -1,6 +1,7 @@
-"""Schickt den Vorrat aus Grocy an CULINARA und zeigt deren Einkaufsliste in Grocy.
+"""Schickt den Vorrat aus Grocy an CULINARA, zeigt deren Einkaufsliste in Grocy und bucht dort ab, was verkocht wurde.
 
-In Grocy schreibt die App nur auf den Einkaufszettel, und dort nur in Einträge, die sie selbst angelegt hat.
+In Grocy schreibt die App nur an zwei Stellen: auf den Einkaufszettel, dort nur in Einträge, die sie selbst angelegt
+hat, und in den Bestand, dort nur Entnahmen, die jemand in CULINARA nach dem Kochen bestätigt hat.
 """
 
 import http.client
@@ -17,6 +18,9 @@ from datetime import datetime
 OPTIONS = "/data/options.json"
 # Welcher Eintrag in Grocy zu welchem in CULINARA gehört.
 LIST_STATE = "/data/einkaufsliste.json"
+# Welche Entnahme schon in Grocy steht, damit keine doppelt gebucht wird.
+USE_STATE = "/data/verbrauch.json"
+UNCLEAR = "Vielleicht schon abgezogen. Bitte in Grocy im Bestandsjournal nachsehen."
 # Der Einkaufszettel, den jedes Grocy von Anfang an hat.
 FIRST_LIST = 1
 # So hieß die eigene Liste in Version 1.1.0.
@@ -169,6 +173,10 @@ def split_code(code):
     return base, token
 
 
+class NotThere(Problem):
+    """CULINARA kennt diese Adresse noch nicht."""
+
+
 def ask_culinara(base, token, path, body):
     request = urllib.request.Request(
         f"{base}/api/public/pantry/{path}",
@@ -182,6 +190,8 @@ def ask_culinara(base, token, path, body):
     except urllib.error.HTTPError as error:
         if error.code == 401:
             raise Problem("CULINARA kennt den Verbindungscode nicht. Bitte in CULINARA einen neuen erstellen und hier eintragen.") from None
+        if error.code == 404:
+            raise NotThere("CULINARA ist noch nicht auf dem neuesten Stand.") from None
         raise Problem(f"CULINARA hat nicht richtig geantwortet (Fehler {error.code}). Nächster Versuch in 5 Minuten.") from None
     except (OSError, http.client.HTTPException, ValueError):
         raise Problem("CULINARA ist gerade nicht erreichbar. Nächster Versuch in 5 Minuten.") from None
@@ -196,11 +206,82 @@ def load_state():
         return {"list": None, "items": {}}
 
 
-def save_state(state):
+def save_file(path, content):
     # Erst daneben schreiben, dann tauschen: Ein Stromausfall hinterlässt keine halbe Datei.
-    with open(LIST_STATE + ".neu", "w", encoding="utf-8") as file:
-        json.dump(state, file)
-    os.replace(LIST_STATE + ".neu", LIST_STATE)
+    with open(path + ".neu", "w", encoding="utf-8") as file:
+        json.dump(content, file)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(path + ".neu", path)
+
+
+def save_state(state):
+    save_file(LIST_STATE, state)
+
+
+def load_use():
+    """Je Entnahme: null heißt gebucht, ein Text sagt, warum nicht."""
+    try:
+        with open(USE_STATE, encoding="utf-8") as file:
+            return dict(json.load(file))
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def consume(address, key, item):
+    """Zieht eine Menge vom Bestand ab. Gibt zurück, warum es nicht ging, sonst nichts."""
+    product = item["product_id"]
+    try:
+        there = number(read_grocy(address, key, f"stock/products/{product}")["stock_amount"])
+        if there <= 0:
+            return "Ist in Grocy nicht mehr im Bestand."
+        # Mehr als da ist, nimmt Grocy nicht an.
+        amount = min(number(item["amount"]), there)
+    except urllib.error.HTTPError as error:
+        if error.code == 400:
+            return "Das Produkt gibt es in Grocy nicht mehr."
+        raise
+    try:
+        write_grocy(address, key, "POST", f"stock/products/{product}/consume", {"amount": amount, "transaction_type": "consume", "spoiled": False, "exact_amount": True})
+    except urllib.error.HTTPError as error:
+        return UNCLEAR if error.code >= 500 else "Grocy hat die Entnahme abgelehnt."
+    except (OSError, http.client.HTTPException, ValueError):
+        return UNCLEAR
+    return None
+
+
+def sync_use(address, key, base, token):
+    """Bucht in Grocy ab, was in CULINARA als verkocht bestätigt wurde. Gibt zurück, wie viel gebucht wurde und was nicht ging."""
+    results = load_use()
+    booked, problems = 0, []
+    while True:
+        try:
+            waiting = ask_culinara(base, token, "use", {"results": [{"id": i, "error": e} for i, e in results.items()]})["items"]
+        except NotThere:
+            return booked, problems
+        if results:
+            # CULINARA weiß jetzt Bescheid und schickt diese nicht noch einmal.
+            results = {}
+            save_file(USE_STATE, results)
+        if not waiting:
+            return booked, problems
+        for item in waiting:
+            # Vor dem Buchen vermerkt: Bricht es mittendrin ab, wird lieber nachgefragt als doppelt abgezogen.
+            results[item["id"]] = UNCLEAR
+            save_file(USE_STATE, results)
+            try:
+                problem = consume(address, key, item)
+            except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError):
+                # Grocy antwortete schon vor dem Buchen nicht: beim nächsten Mal von vorn.
+                del results[item["id"]]
+                save_file(USE_STATE, results)
+                raise
+            results[item["id"]] = problem
+            save_file(USE_STATE, results)
+            if problem:
+                problems.append(f"{item['name']}: {problem}")
+            else:
+                booked += 1
 
 
 def amount_text(item):
@@ -307,6 +388,12 @@ def main():
             address = address or find_grocy(options)
             key = options["grocy_schluessel"]
             try:
+                # Zuerst abziehen, damit gleich der neue Bestand geschickt wird.
+                used, problems = sync_use(address, key, base, token)
+                if used:
+                    say("1 Produkt nach dem Kochen abgezogen." if used == 1 else f"{used} Produkte nach dem Kochen abgezogen.")
+                for problem in problems:
+                    say(problem)
                 state = read_grocy(address, key, "system/db-changed-time")
                 if state != sent_state or time.monotonic() - sent_at >= SEND_AT_LEAST_EVERY:
                     items = collect(address, key)
