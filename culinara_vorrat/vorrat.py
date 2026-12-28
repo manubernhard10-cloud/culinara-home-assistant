@@ -1,6 +1,6 @@
 """Schickt den Vorrat aus Grocy an CULINARA und zeigt deren Einkaufsliste in Grocy.
 
-In Grocy schreibt die App nur in die Einkaufsliste "CULINARA", und dort nur in Einträge, die sie selbst angelegt hat.
+In Grocy schreibt die App nur auf den Einkaufszettel, und dort nur in Einträge, die sie selbst angelegt hat.
 """
 
 import http.client
@@ -17,7 +17,10 @@ from datetime import datetime
 OPTIONS = "/data/options.json"
 # Welcher Eintrag in Grocy zu welchem in CULINARA gehört.
 LIST_STATE = "/data/einkaufsliste.json"
-LIST_NAME = "CULINARA"
+# Der Einkaufszettel, den jedes Grocy von Anfang an hat.
+FIRST_LIST = 1
+# So hieß die eigene Liste in Version 1.1.0.
+OLD_LIST_NAME = "CULINARA"
 # So heißt die Grocy-App der Community im internen Netz von Home Assistant.
 GROCY_ADDRESSES = ("http://a0d7b954-grocy", "https://a0d7b954-grocy")
 CHECK_EVERY = 5 * 60
@@ -214,15 +217,35 @@ def list_entry(item, stock_units):
     return {"product_id": None, "amount": 1, "qu_id": None, "note": ", ".join(filter(None, [item["name"], amount_text(item)]))}
 
 
+def move_entries(address, key, state, lists, target, rows):
+    """Holt die eigenen Einträge auf den Einkaufszettel und räumt die Liste aus Version 1.1.0 weg, wenn sie dann leer ist."""
+    own = {entry["row"] for entry in state["items"].values()}
+    for i in own & rows.keys():
+        write_grocy(address, key, "PUT", f"objects/shopping_list/{i}", {"shopping_list_id": target})
+        rows[i]["shopping_list_id"] = target
+    left = any(whole(row.get("shopping_list_id")) == state["list"] for row in rows.values())
+    if lists[state["list"]] == OLD_LIST_NAME and not left:
+        write_grocy(address, key, "DELETE", f"objects/shopping_lists/{state['list']}")
+
+
 def sync_list(address, key, base, token):
-    """Gleicht die Liste "CULINARA" in Grocy mit der offenen Einkaufsliste ab. Gibt zurück, was sich geändert hat."""
+    """Gleicht den Einkaufszettel in Grocy mit der offenen Einkaufsliste ab. Gibt zurück, was sich geändert hat."""
     state = load_state()
     lists = {whole(entry["id"]): entry["name"] for entry in read_grocy(address, key, "objects/shopping_lists")}
-    if state["list"] not in lists:
-        # Die Liste wurde in Grocy gelöscht oder es gab noch keine: neu beginnen und nichts als gekauft melden.
-        state = {"list": next((i for i, name in lists.items() if name == LIST_NAME), None), "items": {}}
+    target = FIRST_LIST if FIRST_LIST in lists else min((i for i, name in lists.items() if name != OLD_LIST_NAME), default=None)
+    if target is None:
+        raise Problem("In Grocy gibt es keinen Einkaufszettel. Bitte dort einen anlegen.")
+    everything = {whole(row["id"]): row for row in read_grocy(address, key, "objects/shopping_list")}
+    if state["list"] != target:
+        if state["list"] in lists:
+            move_entries(address, key, state, lists, target, everything)
+        else:
+            # Die Liste wurde in Grocy gelöscht oder es gab noch keine: neu beginnen und nichts als gekauft melden.
+            state["items"] = {}
+        state["list"] = target
+        save_state(state)
     mine = state["items"]
-    rows = {whole(row["id"]): row for row in read_grocy(address, key, "objects/shopping_list") if state["list"] and whole(row.get("shopping_list_id")) == state["list"]}
+    rows = {i: row for i, row in everything.items() if whole(row.get("shopping_list_id")) == target}
 
     # In Grocy abgehakt, eingelagert oder entfernt heißt: erledigt.
     done = [i for i, entry in mine.items() if entry["row"] not in rows or whole(rows[entry["row"]].get("done"))]
@@ -248,9 +271,6 @@ def sync_list(address, key, base, token):
         products = collect(address, key, everything=True)
         stock_units = {whole(p["id"]): whole(p.get("qu_id_stock")) for p in read_grocy(address, key, "objects/products")}
         items = {item["id"]: item for item in ask_culinara(base, token, "list", {"done": [], "products": products})["items"]}
-        if state["list"] is None:
-            state["list"] = whole(write_grocy(address, key, "POST", "objects/shopping_lists", {"name": LIST_NAME})["created_object_id"])
-            save_state(state)
         for i in changed:
             if i not in items:
                 continue

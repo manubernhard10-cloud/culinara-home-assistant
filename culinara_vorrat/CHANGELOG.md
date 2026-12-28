@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.1.1
+
+- Die Einträge stehen direkt auf dem normalen Einkaufszettel. Die Liste „CULINARA“ aus 1.1.0 wird aufgelöst.
+
 ## 1.1.0
 
 - Die offene Einkaufsliste aus CULINARA erscheint in Grocy, auf einer eigenen Liste „CULINARA“.
