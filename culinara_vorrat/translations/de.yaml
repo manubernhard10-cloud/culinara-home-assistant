@@ -1,0 +1,10 @@
+configuration:
+  grocy_schluessel:
+    name: Grocy-Schlüssel
+    description: In Grocy oben rechts auf den Schraubenschlüssel, dann „API-Schlüssel verwalten“.
+  verbindungscode:
+    name: Verbindungscode aus CULINARA
+    description: In CULINARA unter „Unsere Küche“, dann „Vorrat öffnen“. Beginnt mit https:// und enthält ein #.
+  grocy_adresse:
+    name: Adresse von Grocy
+    description: Leer lassen, wenn Grocy als App in diesem Home Assistant läuft.
